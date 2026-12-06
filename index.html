@@ -42,7 +42,10 @@ h2{font-size:20px;margin:24px 0 10px;font-weight:800}
 .ic{width:56px;height:56px;border-radius:16px;background:var(--bg);color:var(--deep);display:grid;place-items:center}
 .ic svg{width:44px;height:44px}
 .nm{font-weight:800;font-size:17px;line-height:1.25;display:flex;align-items:center;gap:4px}
-.nm button{color:var(--mute);font-size:20px;padding:0 6px;height:32px;line-height:1}
+.nm button{color:var(--mute);font-size:20px;padding:0 6px;height:36px;line-height:1}
+.nmt{overflow-wrap:anywhere}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.acts button{font-size:13px;font-weight:700;height:34px;padding:0 12px;border-radius:10px;background:var(--bg);color:var(--mute);white-space:nowrap}
+.acts .rm.sure{background:#e0321a;color:#fff}
 .tg{font-size:13px;color:var(--mute)}
 .sets{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .sets i{font-style:normal;font-size:12px;font-weight:700;min-width:34px;height:24px;padding:0 6px;border-radius:8px;display:grid;place-items:center;border:2px solid var(--line);color:var(--mute);font-variant-numeric:tabular-nums}
@@ -210,8 +213,8 @@ function today(){
 function card(e){
  const c=curSet(e),n=e.done[c]||0;
  return `<div class="card" data-id="${e.id}"><div class="ic">${IC[e.ic]||IC.dot}</div>
- <div><div class="nm">${esc(e.name)}<button data-a="edit" aria-label="설정">⋯</button></div><div class="tg">${tgLabel(e)}</div>
- <div class="sets">${e.done.map((d,i)=>`<i class="${d>=e.reps?'ok':'on'}">${d>=e.reps?(i+1)+'세트 ✓':d+'/'+e.reps}</i>`).join('')}</div></div>
+ <div><div class="nm"><span class="nmt">${esc(e.name)}</span></div><div class="tg">${tgLabel(e)}</div>
+ <div class="acts"><button data-a="edit">횟수 변경</button><button class="rm" data-a="del" aria-label="오늘 목록에서 삭제">삭제</button></div><div class="sets">${e.done.map((d,i)=>`<i class="${d>=e.reps?'ok':'on'}">${d>=e.reps?(i+1)+'세트 ✓':d+'/'+e.reps}</i>`).join('')}</div></div>
  <div class="ctr"><button class="tap" data-a="tap" aria-label="${step(e.unit)}${e.unit} 추가"><span><b>${n}</b><small>${c+1}세트 · +${step(e.unit)}</small></span></button>
  <button class="undo" data-a="undo">−${step(e.unit)} 취소</button></div></div>`;
 }
@@ -313,6 +316,7 @@ app.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)re
  switch(a){
  case'prev':cur=ymd(addD(parse(cur),-1));break;case'next':cur=ymd(addD(parse(cur),1));break;case'gotoday':cur=ymd(new Date());break;
  case'pick':return pick();case'edit':return editEntry(id);
+ case'del':{if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='삭제할까요?';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='삭제'}},3000);return}S.logs[cur]=day(cur).filter(z=>z.id!==id);if(!S.logs[cur].length)delete S.logs[cur];save();break}
  case'tap':{const c=curSet(e);e.done[c]=Math.min(e.reps,(e.done[c]||0)+step(e.unit));save();break}
  case'undo':{const i=e.done.length-1;if(i<0)return;e.done[i]=Math.max(0,e.done[i]-step(e.unit));if(!e.done[i])e.done.pop();save();break}
  case'day':cur=b.dataset.k;location.hash='#today';return;
