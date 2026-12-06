@@ -160,10 +160,24 @@ const PRESET0=[
 ].map(([id,name,unit,sets,reps,ic])=>({id,name,unit,reps,ic}));
 const PRESET=PRESET0;
 const K='woonchecker.v1';
-let S=null,canStore=true;
-try{S=JSON.parse(localStorage.getItem(K)||'null')}catch(e){canStore=false}
-if(!S||!S.ex)S={ex:PRESET.map(x=>({...x})),logs:{}};
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){canStore=false}};
+let S={ex:PRESET.map(x=>({...x})),logs:{}},canStore=true,db=null;
+/* IndexedDB: 'exercises'(keyPath id, ord=순서), 'days'(key=YYYY-MM-DD, value=그날 기록 배열) */
+const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('woonchecker',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('exercises'))d.createObjectStore('exercises',{keyPath:'id'});if(!d.objectStoreNames.contains('days'))d.createObjectStore('days')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))});
+const reqP=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const write=keys=>new Promise((res,rej)=>{if(!db)return rej(new Error('no db'));const t=db.transaction(['exercises','days'],'readwrite'),es=t.objectStore('exercises'),ds=t.objectStore('days');
+ es.clear();S.ex.forEach((x,i)=>es.put({...x,ord:i}));
+ for(const k of keys){const v=S.logs[k];if(v&&v.length)ds.put(v,k);else ds.delete(k)}
+ t.oncomplete=()=>res();t.onerror=t.onabort=()=>rej(t.error)});
+const save=(k=cur)=>write([k]).catch(()=>{if(canStore){canStore=false;render()}});
+async function load(){
+ db=await openDB();
+ const t=db.transaction(['exercises','days']),ds=t.objectStore('days');
+ const[ex,keys,vals]=await Promise.all([reqP(t.objectStore('exercises').getAll()),reqP(ds.getAllKeys()),reqP(ds.getAll())]);
+ if(ex.length){S.ex=ex.sort((a,b)=>a.ord-b.ord).map(({ord,...x})=>x);S.logs={};keys.forEach((k,i)=>S.logs[k]=vals[i]);return}
+ let old=null;try{old=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+ if(old&&old.ex){S={ex:old.ex,logs:old.logs||{}};norm()}
+ await write(Object.keys(S.logs));
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -179,15 +193,15 @@ const day=k=>S.logs[k]||[];
 const tg=e=>e.reps;
 const tgLabel=x=>`세트당 ${x.reps}${x.unit}`;
 const mkEntry=x=>({id:uid(),ex:x.id,name:x.name,unit:x.unit,ic:x.ic,reps:x.reps,done:[]});
-for(const k in S.logs)for(const e of S.logs[k]){delete e.sets;delete e.targets;while(e.done.length&&!e.done[e.done.length-1])e.done.pop()}
-for(const x of S.ex){delete x.sets;delete x.targets}
+function norm(){for(const k in S.logs)for(const e of S.logs[k]){delete e.sets;delete e.targets;while(e.done.length&&!e.done[e.done.length-1])e.done.pop()}
+for(const x of S.ex){delete x.sets;delete x.targets}}
 const curSet=e=>{const l=e.done.length-1;return l>=0&&e.done[l]<e.reps?l:e.done.length};
 function dayStats(k){let reps=0,secs=0,sets=0,any=false;for(const e of day(k)){const t=e.done.reduce((a,b)=>a+b,0);if(t>0)any=true;if(e.unit==='초')secs+=t;else reps+=t;sets+=e.done.filter(d=>d>=e.reps).length}return{reps,secs,sets,any}}
 const secTxt=s=>s>=60?`${Math.floor(s/60)}분${s%60?' '+s%60+'초':''}`:`${s}초`;
 
 function today(){
  const d=parse(cur),isT=cur===ymd(new Date()),es=day(cur),st=dayStats(cur);
- app.innerHTML=`${canStore?'':'<div class="warn">이 브라우저에서는 저장이 되지 않아요. 사파리 개인정보 보호 모드를 꺼 주세요.</div>'}
+ app.innerHTML=`${canStore?'':'<div class="warn">이 브라우저에서는 기록을 저장할 수 없어요(IndexedDB 사용 불가). 사파리 개인정보 보호 모드를 꺼 주세요.</div>'}
  <div class="top"><button class="nav" data-a="prev" aria-label="이전 날">‹</button><h1>${isT?'오늘':fmt(d)}</h1>${isT?'':'<button class="pill" data-a="gotoday">오늘로</button>'}<button class="nav" data-a="next" aria-label="다음 날">›</button></div>
  <div class="sum"><span>${fmt(d)}</span>${es.length?`<span>볼륨 <b>${st.reps}</b>회</span><span>완료 세트 <b>${st.sets}</b></span>${st.secs?`<span>버티기 <b>${secTxt(st.secs)}</b></span>`:''}`:''}</div>
  ${es.length?es.map(card).join(''):`<div class="empty">${IC.jack}<p>아직 기록이 없어요.<br>아래에서 운동을 추가하고 할 때마다 주황 버튼을 누르세요.</p></div>`}
@@ -316,7 +330,7 @@ document.addEventListener('touchmove',ev=>{if(ev.touches.length>1)ev.preventDefa
 let lastTouch=0;document.addEventListener('touchend',ev=>{const n=Date.now();if(n-lastTouch<350&&!ev.target.closest('input,select')){ev.preventDefault();const b=ev.target.closest('button,a');if(b)b.click()}lastTouch=n},{passive:false});
 document.addEventListener('dblclick',ev=>ev.preventDefault(),{passive:false});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
-route();
+(async()=>{try{await load()}catch(e){canStore=false}norm();route();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}})();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
