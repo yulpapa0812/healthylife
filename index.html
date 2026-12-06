@@ -151,12 +151,13 @@ const IC={
  stretch:fig([32,10],'M32 17 V36 M32 22 L20 6 M32 22 L44 6 M32 36 L24 54 M32 36 L40 54'),
  dot:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round">'+G+'<path d="M10 32h8M46 32h8M18 22v20M46 22v20M18 32h28"/></svg>'
 };
-const PRESET=[
+const PRESET0=[
  ['squat','스쿼트','회',3,15,'squat'],['lunge','런지','회',3,12,'lunge'],['pushup','푸시업','회',3,10,'pushup'],
  ['crunch','크런치','회',3,20,'crunch'],['burpee','버피','회',3,10,'burpee'],['plank','플랭크','초',3,30,'plank'],
  ['climber','마운틴 클라이머','회',3,20,'climber'],['jack','점핑잭','회',3,30,'jack'],['bridge','글루트 브릿지','회',3,15,'bridge'],
  ['legraise','레그 레이즈','회',3,12,'legraise'],['dip','의자 딥스','회',3,10,'dip']
-].map(([id,name,unit,sets,reps,ic])=>({id,name,unit,sets,reps,ic}));
+].map(([id,name,unit,sets,reps,ic])=>({id,name,unit,reps,ic}));
+const PRESET=PRESET0;
 const K='woonchecker.v1';
 let S=null,canStore=true;
 try{S=JSON.parse(localStorage.getItem(K)||'null')}catch(e){canStore=false}
@@ -174,29 +175,29 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let cur=ymd(new Date()),statMode='week',statRef=new Date(),calRef=new Date();
 const app=document.getElementById('app'),veil=document.getElementById('veil'),sheet=document.getElementById('sheet');
 const day=k=>S.logs[k]||[];
-const tg=(e,i)=>(e.targets&&e.targets[i])||e.reps;
-const tgts=x=>Array.from({length:x.sets},(_,i)=>tg(x,i));
-const tgLabel=x=>{const t=tgts(x);return t.every(v=>v===t[0])?`${x.sets}세트 × ${t[0]}${x.unit}`:`${x.sets}세트 · ${t.join('/')}${x.unit}`};
-const mkEntry=x=>({id:uid(),ex:x.id,name:x.name,unit:x.unit,ic:x.ic,sets:x.sets,reps:tg(x,0),targets:tgts(x),done:Array(x.sets).fill(0)});
-const curSet=e=>e.done.findIndex((d,i)=>d<tg(e,i));
-function dayStats(k){let reps=0,secs=0,sets=0,any=false;for(const e of day(k)){const t=e.done.reduce((a,b)=>a+b,0);if(t>0)any=true;if(e.unit==='초')secs+=t;else reps+=t;sets+=e.done.filter((d,i)=>d>=tg(e,i)).length}return{reps,secs,sets,any}}
+const tg=e=>e.reps;
+const tgLabel=x=>`세트당 ${x.reps}${x.unit}`;
+const mkEntry=x=>({id:uid(),ex:x.id,name:x.name,unit:x.unit,ic:x.ic,reps:x.reps,done:[]});
+for(const k in S.logs)for(const e of S.logs[k]){delete e.sets;delete e.targets;while(e.done.length&&!e.done[e.done.length-1])e.done.pop()}
+for(const x of S.ex){delete x.sets;delete x.targets}
+const curSet=e=>{const l=e.done.length-1;return l>=0&&e.done[l]<e.reps?l:e.done.length};
+function dayStats(k){let reps=0,secs=0,sets=0,any=false;for(const e of day(k)){const t=e.done.reduce((a,b)=>a+b,0);if(t>0)any=true;if(e.unit==='초')secs+=t;else reps+=t;sets+=e.done.filter(d=>d>=e.reps).length}return{reps,secs,sets,any}}
 const secTxt=s=>s>=60?`${Math.floor(s/60)}분${s%60?' '+s%60+'초':''}`:`${s}초`;
 
 function today(){
  const d=parse(cur),isT=cur===ymd(new Date()),es=day(cur),st=dayStats(cur);
- const total=es.reduce((a,e)=>a+e.sets,0);
  app.innerHTML=`${canStore?'':'<div class="warn">이 브라우저에서는 저장이 되지 않아요. 사파리 개인정보 보호 모드를 꺼 주세요.</div>'}
  <div class="top"><button class="nav" data-a="prev" aria-label="이전 날">‹</button><h1>${isT?'오늘':fmt(d)}</h1>${isT?'':'<button class="pill" data-a="gotoday">오늘로</button>'}<button class="nav" data-a="next" aria-label="다음 날">›</button></div>
- <div class="sum"><span>${fmt(d)}</span>${es.length?`<span>볼륨 <b>${st.reps}</b>회</span><span>세트 <b>${st.sets}</b>/${total}</span>${st.secs?`<span>버티기 <b>${secTxt(st.secs)}</b></span>`:''}`:''}</div>
+ <div class="sum"><span>${fmt(d)}</span>${es.length?`<span>볼륨 <b>${st.reps}</b>회</span><span>완료 세트 <b>${st.sets}</b></span>${st.secs?`<span>버티기 <b>${secTxt(st.secs)}</b></span>`:''}`:''}</div>
  ${es.length?es.map(card).join(''):`<div class="empty">${IC.jack}<p>아직 기록이 없어요.<br>아래에서 운동을 추가하고 할 때마다 주황 버튼을 누르세요.</p></div>`}
  <button class="add" data-a="pick">＋ 운동 추가</button>`;
 }
 function card(e){
- const c=curSet(e),fin=c<0;
- return `<div class="card${fin?' done':''}" data-id="${e.id}"><div class="ic">${IC[e.ic]||IC.dot}</div>
+ const c=curSet(e),n=e.done[c]||0;
+ return `<div class="card" data-id="${e.id}"><div class="ic">${IC[e.ic]||IC.dot}</div>
  <div><div class="nm">${esc(e.name)}<button data-a="edit" aria-label="설정">⋯</button></div><div class="tg">${tgLabel(e)}</div>
- <div class="sets">${e.done.map((d,i)=>`<i class="${d>=tg(e,i)?'ok':i===c?'on':''}">${d>=tg(e,i)?'✓':d+'/'+tg(e,i)}</i>`).join('')}</div></div>
- <div class="ctr"><button class="tap${fin?' fin':''}" data-a="tap" aria-label="${fin?'완료':'1회 추가'}">${fin?'<span><b>✓</b><small>완료</small></span>':`<span><b>${e.done[c]}</b><small>${c+1}세트 · +${step(e.unit)}</small></span>`}</button>
+ <div class="sets">${e.done.map((d,i)=>`<i class="${d>=e.reps?'ok':'on'}">${d>=e.reps?(i+1)+'세트 ✓':d+'/'+e.reps}</i>`).join('')}</div></div>
+ <div class="ctr"><button class="tap" data-a="tap" aria-label="${step(e.unit)}${e.unit} 추가"><span><b>${n}</b><small>${c+1}세트 · +${step(e.unit)}</small></span></button>
  <button class="undo" data-a="undo">−${step(e.unit)} 취소</button></div></div>`;
 }
 
@@ -255,14 +256,9 @@ function open(html,unit){sheet.dataset.unit=unit||'회';sheet.innerHTML=html;vei
 function close(){veil.classList.remove('on');sheet.innerHTML='';}
 veil.addEventListener('click',e=>{if(e.target===veil)close()});
 const stp=(id,v,max)=>`<div class="stp"><button type="button" data-s="${id}" data-d="-1" aria-label="빼기">−</button><input id="${id}" type="number" inputmode="numeric" min="1" max="${max}" value="${v}"><button type="button" data-s="${id}" data-d="1" aria-label="더하기">+</button></div>`;
-const rowsHtml=t=>t.map((v,i)=>`<div class="srow"><span>${i+1}세트</span>${stp('f-r'+i,v,999)}</div>`).join('');
-const setsEd=x=>`<div class="fld"><label for="f-sets">세트 수</label>${stp('f-sets',x.sets,20)}</div><div class="fld"><label>세트별 목표</label><div id="rows">${rowsHtml(tgts(x))}</div><button type="button" class="same" data-same="1">1세트 값을 모든 세트에 적용</button></div>`;
-const readT=()=>[...sheet.querySelectorAll('#rows input')].map(i=>Math.max(1,Math.min(999,parseInt(i.value)||1)));
-const syncRows=()=>{const n=num('f-sets',20),t=readT();while(t.length<n)t.push(t[t.length-1]||10);document.getElementById('rows').innerHTML=rowsHtml(t.slice(0,n))};
+const setsEd=x=>`<div class="fld"><label for="f-reps">세트당 ${x.unit==='초'?'시간(초)':'횟수'}</label>${stp('f-reps',x.reps,999)}</div><p class="sub">한 세트를 채우면 자동으로 다음 세트가 시작돼요. 세트 수는 제한 없이 이어져요.</p>`;
 const num=(id,max)=>Math.max(1,Math.min(max,parseInt(document.getElementById(id).value)||1));
-sheet.addEventListener('change',e=>{if(e.target.id==='f-sets')syncRows()});
-sheet.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){const i=document.getElementById(b.dataset.s);const u=document.getElementById('f-unit');const unit=u?u.value:sheet.dataset.unit;const big=b.dataset.s.startsWith('f-r')&&unit==='초'?5:1;i.value=Math.max(1,(parseInt(i.value)||0)+big*+b.dataset.d);if(b.dataset.s==='f-sets')syncRows()}
- if(e.target.closest('[data-same]')){const t=readT();sheet.querySelectorAll('#rows input').forEach(i=>i.value=t[0])}
+sheet.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){const i=document.getElementById(b.dataset.s);const u=document.getElementById('f-unit');const unit=u?u.value:sheet.dataset.unit;const big=b.dataset.s==='f-reps'&&unit==='초'?5:1;i.value=Math.max(1,(parseInt(i.value)||0)+big*+b.dataset.d)}
  const ic=e.target.closest('[data-ic]');if(ic){sheet.querySelectorAll('[data-ic]').forEach(x=>x.classList.toggle('on',x===ic))}});
 
 function pick(){
@@ -275,7 +271,7 @@ function editEntry(id){
  open(`<h2>${esc(e.name)}</h2>${setsEd(e)}
  <div class="btns"><button class="btn p" data-k="save">저장</button></div><div class="btns"><button class="btn" data-k="reset">카운트 초기화</button><button class="btn d" data-k="del">기록에서 빼기</button></div>`,e.unit);
  sheet.onclick=ev=>{const k=ev.target.closest('[data-k]')?.dataset.k;if(!k)return;
-  if(k==='save'){const t=readT();e.sets=t.length;e.targets=t;e.reps=t[0];e.done=t.map((r,i)=>Math.min(e.done[i]||0,r))}
+  if(k==='save'){const r=num('f-reps',999);e.reps=r;e.done=e.done.map(d=>Math.min(d,r))}
   if(k==='reset')e.done=e.done.map(()=>0);
   if(k==='del'){if(ev.target.dataset.sure!=='1'){ev.target.dataset.sure='1';ev.target.textContent='한 번 더 누르면 삭제';return}S.logs[cur]=day(cur).filter(z=>z.id!==id);if(!S.logs[cur].length)delete S.logs[cur]}
   save();close();render()};
@@ -292,7 +288,7 @@ function libForm(xid,thenAdd){
   if(k==='del'){if(ev.target.dataset.sure!=='1'){ev.target.dataset.sure='1';ev.target.textContent='한 번 더 누르면 삭제 (지난 기록은 남아요)';return}S.ex=S.ex.filter(z=>z.id!==xid);save();close();return render()}
   let o=x;if(custom){const n=document.getElementById('f-name').value.trim();if(!n){document.getElementById('f-name').focus();return}
    if(!xid){o={id:'c'+uid()};S.ex.push(o)}o.name=n;o.unit=document.getElementById('f-unit').value;o.ic=sheet.querySelector('[data-ic].on')?.dataset.ic||'dot'}
-  {const t=readT();o.sets=t.length;o.targets=t;o.reps=t[0]}
+  o.reps=num('f-reps',999);
   if(thenAdd)(S.logs[cur]=S.logs[cur]||[]).push(mkEntry(o));
   save();close();render()};
 }
@@ -302,8 +298,8 @@ app.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)re
  switch(a){
  case'prev':cur=ymd(addD(parse(cur),-1));break;case'next':cur=ymd(addD(parse(cur),1));break;case'gotoday':cur=ymd(new Date());break;
  case'pick':return pick();case'edit':return editEntry(id);
- case'tap':{const c=curSet(e);if(c<0)return;e.done[c]=Math.min(tg(e,c),e.done[c]+step(e.unit));save();break}
- case'undo':{let i=e.done.length-1;while(i>=0&&!e.done[i])i--;if(i<0)return;e.done[i]=Math.max(0,e.done[i]-step(e.unit));save();break}
+ case'tap':{const c=curSet(e);e.done[c]=Math.min(e.reps,(e.done[c]||0)+step(e.unit));save();break}
+ case'undo':{const i=e.done.length-1;if(i<0)return;e.done[i]=Math.max(0,e.done[i]-step(e.unit));if(!e.done[i])e.done.pop();save();break}
  case'day':cur=b.dataset.k;location.hash='#today';return;
  case'cprev':calRef=new Date(calRef.getFullYear(),calRef.getMonth()-1,1);break;case'cnext':calRef=new Date(calRef.getFullYear(),calRef.getMonth()+1,1);break;
  case'mode':statMode=b.dataset.m;statRef=new Date();break;
