@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>운동체커</title>
 <meta name="theme-color" content="#ff4d2e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,7 +20,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--card:light-dark(#f4f4f6,#1c1d21);--ink:light-dark(#121316,#f2f2f4);--mute:light-dark(#6b6e76,#9a9ca4);--line:light-dark(#e3e3e8,#2c2d33);--hot:#ff4d2e;--hot2:light-dark(#ffe6e0,#3a1f19);--deep:light-dark(#1f2a44,#c9d3ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
@@ -309,6 +309,10 @@ app.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)re
  render();
 });
 addEventListener('hashchange',route);
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,ev=>ev.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',ev=>{if(ev.touches.length>1)ev.preventDefault()},{passive:false});
+let lastTouch=0;document.addEventListener('touchend',ev=>{const n=Date.now();if(n-lastTouch<350&&!ev.target.closest('input,select')){ev.preventDefault();const b=ev.target.closest('button,a');if(b)b.click()}lastTouch=n},{passive:false});
+document.addEventListener('dblclick',ev=>ev.preventDefault(),{passive:false});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 route();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
